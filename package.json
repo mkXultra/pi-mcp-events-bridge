@@ -1,0 +1,10 @@
+{
+  "name": "pi-mcp-events-bridge",
+  "version": "0.1.0",
+  "description": "Subscribe to MCP Events over Pi's existing stdio connections.",
+  "type": "module",
+  "keywords": ["pi-package", "pi-extension", "mcp", "events"],
+  "private": true,
+  "pi": { "extensions": ["./src/index.mjs"] },
+  "scripts": { "test": "node --test test/*.test.mjs", "test:pi": "node test/smoke.mjs" }
+}
