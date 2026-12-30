@@ -13,7 +13,7 @@ const home = await mkdtemp(join(tmpdir(), "pi-events-"));
 const trace = join(home, "trace");
 const source = process.env.PI_TEST_SOURCE || root;
 const env = { HOME: home, PATH: dirname(process.execPath) + delimiter + process.env.PATH, VOLTA_HOME: process.env.VOLTA_HOME || join(process.env.HOME, ".volta"), PI_CODING_AGENT_DIR: home,
-  PI_OFFLINE: "1", PI_SKIP_VERSION_CHECK: "1", PI_MCP_EVENTS_SERVERS: "chat" };
+  PI_OFFLINE: "1", PI_SKIP_VERSION_CHECK: "1" };
 if (process.env.PI_TEST_MIRROR) {
   // Exercise the git installer with a local mirror without contacting GitHub.
   Object.assign(env, { GIT_CONFIG_COUNT: "1",
@@ -73,6 +73,8 @@ try {
     .filter(event => event.type === "tool_execution_end");
   assert.deepEqual(results.map(r => r.toolName), steps.map(s => s[0]));
   for (const r of results) assert.equal(r.isError, false, JSON.stringify(r));
+  assert.deepEqual(results[1].result.details.subscriptions, []);
+  assert.equal(results[1].result.details.events[0].name, "inbox");
   assert.equal(results[2].result.details.mode, "poll");
   assert.equal(results[4].result.details.mode, "push");
   assert.ok(results[3].result.details.stopped && results[6].result.details.stopped);

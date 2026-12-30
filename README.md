@@ -7,18 +7,19 @@ Experimental. Tested with the npm-distributed Node CLI for Pi **1.10.0 and 1.11.
 ## Install
 
 ```sh
-pi install git:github.com/mkXultra/pi-mcp-events-bridge@v0.1.0
+pi install git:github.com/mkXultra/pi-mcp-events-bridge@v0.2.0
 ```
 
-Alternatively, from a local checkout run `pi install "$PWD"`. Restart Pi or use `/reload`. Check the installation with `/mcp-events`. Remove the Git package with `pi remove git:github.com/mkXultra/pi-mcp-events-bridge@v0.1.0`.
+Alternatively, from a local checkout run `pi install "$PWD"`. Restart Pi or use `/reload`. Check the installation with `/mcp-events`. Remove the Git package with `pi remove git:github.com/mkXultra/pi-mcp-events-bridge@v0.2.0`.
+
+**Upgrading from v0.1.0** — The bridge now accepts any enabled, non-hidden stdio server that advertises MCP Events. The old `/mcp-events allow` command and `PI_MCP_EVENTS_SERVERS` setting no longer control access. Review your configured servers before upgrading. Subscriptions still require an explicit `mcp_events_subscribe` call.
 
 ## Try it
 
 1. Configure a trusted stdio server in Pi's [mcp.json](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/mcp.md). It must advertise `io.modelcontextprotocol/events` under `capabilities.extensions` in `server/discover`. Set `"protocol": "2026-07-28"` on a dual-protocol server so Pi uses discovery. Check the connection with `/mcp`.
 2. If the server needs registration, use **Pi's built-in tools** for it. A separate adapter may have its own connection.
-3. Run `/mcp-events allow chat` with your configured server name. No server is allowed by default. For subsequent sessions, you can instead start Pi with `PI_MCP_EVENTS_SERVERS=chat,build pi`. Use this only in projects where you trust the configuration for those names.
-4. Ask Pi: “List events on chat. Subscribe to inbox for room dev if available.” The event name and filters depend on your server.
-5. Inspect subscriptions with `/mcp-events`. Stop one with `/mcp-events stop 1` or all with `/mcp-events stop all`. Stopping leaves the server allowed for new subscriptions. Reload to clear session permissions.
+3. Ask Pi to list events on your server and subscribe to the event you want. For example, “List events on chat. Subscribe to inbox for room dev if available.” The event name and filters depend on your server.
+4. Inspect subscriptions with `/mcp-events`. Stop one with `/mcp-events stop 1` or all with `/mcp-events stop all`.
 
 ## Tools
 
@@ -28,7 +29,7 @@ Alternatively, from a local checkout run `pi install "$PWD"`. Restart Pi or use 
 | `mcp_events_subscribe` | `server`, `name`, optional `arguments` object and `mode` (`auto`, `push`, `poll`). Returns a local `id`. |
 | `mcp_events_unsubscribe` | Local `id` string. |
 
-Auto prefers push via `events/stream`, then polling via `events/poll` if push is unavailable in the descriptor. Each accepted event queues a follow-up model turn. The extension labels the event as untrusted data and limits the serialized message to 8192 characters. **Event data may reach the model provider and session history.** Only allow trusted sources and use narrow filters. The label cannot prevent prompt injection. Model turns may cost money and can invoke tools.
+Auto prefers push via `events/stream`, then polling via `events/poll` if push is unavailable in the descriptor. Each accepted event queues a follow-up model turn. The extension labels the event as untrusted data and limits the serialized message to 8192 characters. **Event data may reach the model provider and session history.** Subscribe only to trusted sources and use narrow filters. The label cannot prevent prompt injection. Model turns may cost money and can invoke tools.
 
 ## Limits
 

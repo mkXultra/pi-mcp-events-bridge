@@ -56,6 +56,10 @@ test("the hook reuses the original client and restores the prototype", async () 
   server.entry.config.exposure = "hidden";
   await assert.rejects(bridge.client("chat"), /No available/);
   server.entry.config.exposure = "codemode";
+  server.entry.config.enabled = false;
+  await assert.rejects(bridge.client("chat"), /No available/);
+  server.entry.config.enabled = true;
+  assert.equal(await bridge.client("chat"), client);
   client.serverCapabilities = {};
   await assert.rejects(bridge.client("chat"), /advertise/);
   bridge.detach();

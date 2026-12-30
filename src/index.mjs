@@ -13,7 +13,6 @@ export default function mcpEventsBridge(pi) {
     problem = "MCP Events unavailable. " + error.message;
   }
 
-  const allowed = new Set((process.env.PI_MCP_EVENTS_SERVERS || "").split(",").map(s => s.trim()).filter(Boolean));
   const lifetime = new AbortController();
   let ui;
   function warn(message) {
@@ -42,23 +41,21 @@ export default function mcpEventsBridge(pi) {
   });
 
   pi.registerCommand("mcp-events", {
-    description: "Show subscriptions, allow <server>, or stop <id|all>",
+    description: "Show subscriptions or stop <id|all>",
     handler: async (args, ctx) => {
       if (problem) return ctx.ui.notify(problem, "warning");
       const [action, value] = args.trim().split(/\s+/);
-      if (action === "allow" && value) allowed.add(value);
-      else if (action === "stop" && value === "all") subscriptions.clear();
+      if (action === "stop" && value === "all") subscriptions.clear();
       else if (action === "stop" && value) subscriptions.stop(value);
-      else if (action) return ctx.ui.notify("Usage: /mcp-events [allow SERVER | stop ID | stop all]", "warning");
+      else if (action) return ctx.ui.notify("Usage: /mcp-events [stop ID | stop all]", "warning");
       const lines = subscriptions.list().map(s => [s.id, s.server, s.name, s.mode, s.count].join("  "));
-      ctx.ui.notify(["Allowed servers: " + ([...allowed].join(", ") || "none"), ...lines].join("\n"), "info");
+      ctx.ui.notify(lines.join("\n") || "No active MCP event subscriptions.", "info");
     }
   });
   if (!bridge) return;
 
   async function clientFor(server, signal) {
     signal.throwIfAborted();
-    if (!allowed.has(server)) throw new Error("Ask the user to allow this server with /mcp-events allow " + server);
     const client = await bridge.client(server);
     signal.throwIfAborted();
     return client;
