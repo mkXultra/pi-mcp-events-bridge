@@ -77,7 +77,7 @@ export default function mcpEventsBridge(pi) {
       ...(server ? { events: await discover(await clientFor(server, signal), signal) } : {})
     }));
 
-  tool("mcp_events_subscribe", "Subscribe only when the user requests it. Each event starts a follow-up turn. Ends after 20 events or session close.",
+  tool("mcp_events_subscribe", "Subscribe only when the user requests it. Each event queues a follow-up turn. Subscriptions have no event count limit. Use mcp_events_unsubscribe to stop.",
     schema({ server: string, name: string, arguments: { type: "object", additionalProperties: true },
       mode: { type: "string", enum: ["auto", "push", "poll"] } }, ["server", "name"]),
     async (params, signal) => subscriptions.start(await clientFor(params.server, signal), params, signal));

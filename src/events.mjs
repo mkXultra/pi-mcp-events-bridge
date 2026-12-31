@@ -1,7 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
 const subscriptionId = "io.modelcontextprotocol/subscriptionId";
-const maxEvents = 20;
 
 export async function discover(client, signal) {
   const result = [];
@@ -52,7 +51,6 @@ export class Subscriptions {
     const selected = mode === "auto" ? (supported.includes("push") ? "push" : "poll") : mode;
     if (!supported.includes(selected)) throw new Error("Requested delivery mode unavailable.");
     signal?.throwIfAborted();
-    if (this.#active.size >= 8) throw new Error("Eight subscriptions already active.");
     for (const s of this.#active.values()) {
       if (s.server === server && s.name === name && JSON.stringify(args) === JSON.stringify(s.args)) {
         throw new Error("Already subscribed as " + s.id);
@@ -95,17 +93,14 @@ export class Subscriptions {
     entry.seen.add(event.eventId);
     this.deliver({ server: entry.server, subscription: entry.id, name: entry.name,
       eventId: event.eventId, timestamp: event.timestamp, data: event.data });
-    if (++entry.count >= maxEvents) {
-      this.stop(entry.id);
-      this.warn("Subscription " + entry.id + " reached its 20-event limit.");
-    }
+    entry.count++;
   }
 
   async #poll(client, entry, ready) {
     const { signal } = entry.controller;
     while (!signal.aborted) {
       const page = await client.request("events/poll", {
-        name: entry.name, arguments: entry.args, cursor: entry.cursor, maxEvents: maxEvents - entry.count
+        name: entry.name, arguments: entry.args, cursor: entry.cursor
       }, { signal });
       if (signal.aborted) return;
       if (!Array.isArray(page.events)) throw new Error("Invalid poll response.");

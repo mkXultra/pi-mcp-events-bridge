@@ -7,10 +7,12 @@ Experimental. Tested with the npm-distributed Node CLI for Pi **1.10.0 and 1.11.
 ## Install
 
 ```sh
-pi install git:github.com/mkXultra/pi-mcp-events-bridge@v0.2.0
+pi install git:github.com/mkXultra/pi-mcp-events-bridge@v0.3.0
 ```
 
-Alternatively, from a local checkout run `pi install "$PWD"`. Restart Pi or use `/reload`. Check the installation with `/mcp-events`. Remove the Git package with `pi remove git:github.com/mkXultra/pi-mcp-events-bridge@v0.2.0`.
+Alternatively, from a local checkout run `pi install "$PWD"`. Restart Pi or use `/reload`. Check the installation with `/mcp-events`. Remove the Git package with `pi remove git:github.com/mkXultra/pi-mcp-events-bridge@v0.3.0`.
+
+**Upgrading from v0.2.0** — The bridge no longer limits the number of simultaneous subscriptions or the number of events each can receive. Reloading ends current subscriptions. Re-enter any rooms and subscribe again after the reload.
 
 **Upgrading from v0.1.0** — The bridge now accepts any enabled, non-hidden stdio server that advertises MCP Events. The old `/mcp-events allow` command and `PI_MCP_EVENTS_SERVERS` setting no longer control access. Review your configured servers before upgrading. Subscriptions still require an explicit `mcp_events_subscribe` call.
 
@@ -33,7 +35,7 @@ Auto prefers push via `events/stream`, then polling via `events/poll` if push is
 
 ## Limits
 
-- Up to eight active subscriptions and 20 unique events per subscription. A model can request a new subscription after one ends. These limits do not cap total spending.
+- Push and poll subscriptions continue regardless of event count. Stop subscriptions you no longer need to avoid ongoing model costs. The bridge keeps event IDs in memory for deduplication until each subscription ends. Servers may enforce their own limits.
 - Session only. Keep Pi running. Closing, switching, reloading, a dropped connection or a failed stream ends subscriptions. Re-register if necessary, then subscribe again. Events during a gap can be lost. No durable queue or automatic replay.
 - Stdio only. No HTTP, webhooks or separate MCP adapters. The server validates subscription arguments. Discovery runs on demand.
 - Push relies on Pi's private request-id callback to match stream notifications. The bridge rejects unfamiliar versions or bundle layouts. Upgrade Pi only after checking compatibility.

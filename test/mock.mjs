@@ -26,9 +26,11 @@ for await (const line of createInterface({ input: process.stdin })) {
       break;
     case "tools/call":
       agent = "test-agent";
-      for (const stream of streams) push(stream, "event", {
-        name: "inbox", eventId: "evt-1", data: { agent }, timestamp: new Date().toISOString()
-      });
+      for (const stream of streams) {
+        for (let i = 1; i <= 25; i++) push(stream, "event", {
+          name: "inbox", eventId: "evt-" + i, data: { agent }, timestamp: new Date().toISOString()
+        });
+      }
       result = { content: [{ type: "text", text: agent }] };
       break;
     case "events/list":

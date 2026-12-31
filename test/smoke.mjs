@@ -36,7 +36,11 @@ const steps = [
   ["mcp_events_subscribe", { server: "chat", name: "inbox", mode: "poll" }],
   ["mcp_events_unsubscribe", { id: "1" }],
   ["mcp_events_subscribe", { server: "chat", name: "inbox" }],
+  ...Array.from({ length: 8 }, (_, i) => [
+    "mcp_events_subscribe", { server: "chat", name: "inbox", mode: "poll", arguments: { roomName: "room-" + i } }
+  ]),
   ["mcp__chat__identify", {}],
+  ["mcp_events_list", {}],
   ["mcp_events_unsubscribe", { id: "2" }]
 ];
 let turn = 0, received = false;
@@ -44,7 +48,10 @@ const model = createServer(async (req, res) => {
   let body = "";
   for await (const chunk of req) body += chunk;
   const messages = JSON.parse(body).messages;
-  if (JSON.stringify(messages).includes("Untrusted MCP event") && messages.some(m => JSON.stringify(m).includes("evt-1"))) received = true;
+  if (messages.some(m => {
+    const text = JSON.stringify(m);
+    return text.includes("Untrusted MCP event") && text.includes("evt-25");
+  })) received = true;
   const step = steps[turn++];
   const delta = step ? { role: "assistant", tool_calls: [{
     index: 0, id: "call_" + turn, type: "function",
@@ -77,15 +84,18 @@ try {
   assert.equal(results[1].result.details.events[0].name, "inbox");
   assert.equal(results[2].result.details.mode, "poll");
   assert.equal(results[4].result.details.mode, "push");
-  assert.ok(results[3].result.details.stopped && results[6].result.details.stopped);
-  assert.ok(received, "Expected a follow-up containing the pushed event");
+  const active = results.at(-2).result.details.subscriptions;
+  assert.equal(active.length, 9);
+  assert.equal(active.find(s => s.id === "2").count, 25);
+  assert.ok(results[3].result.details.stopped && results.at(-1).result.details.stopped);
+  assert.ok(received, "Expected a follow-up containing the 25th pushed event");
   const log = (await readFile(trace, "utf8")).trim().split("\n").map(line => JSON.parse(line));
   assert.equal(new Set(log.map(line => line[0])).size, 1);
   for (const method of ["events/list", "events/poll", "events/stream", "event", "notifications/cancelled"]) {
     assert.ok(log.some(([, name, agent]) => name === method && agent === "test-agent"), method);
   }
   await pi("remove", source);
-  console.log("PASS: install, shared identity, poll, push, follow-up, unsubscribe, remove");
+  console.log("PASS: install, shared identity, 9 subscriptions, poll, 25 push events, follow-up, unsubscribe, remove");
 } finally {
   model.close();
   await rm(home, { recursive: true, force: true });

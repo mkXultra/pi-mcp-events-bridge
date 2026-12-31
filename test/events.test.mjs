@@ -34,12 +34,14 @@ function fixture() {
       ...params, _meta: { "io.modelcontextprotocol/subscriptionId": id }
     });
   }
-  async function start(name) {
-    const requested = once(bus, "request");
-    const ready = manager.start(client, { server: "chat", name });
-    const [id] = await requested;
-    push(id, "active");
-    return ready;
+  async function start(name, args = {}) {
+    const activate = id => push(id, "active");
+    bus.once("request", activate);
+    try {
+      return await manager.start(client, { server: "chat", name, arguments: args });
+    } finally {
+      bus.off("request", activate);
+    }
   }
   return { client, events, warnings, bus, manager, controllers, push, start };
 }
@@ -116,29 +118,54 @@ test("cancellation while waiting for active removes listeners", async () => {
   assert.deepEqual(manager.list(), []);
 });
 
-test("event limit stops a noisy stream", async () => {
-  const { manager, events, start, push } = fixture();
-  await start("a");
-  for (let i = 0; i < 25; i++) push(1, "event", { eventId: String(i), name: "a" });
-  assert.equal(events.length, 20);
-  assert.deepEqual(manager.list(), []);
+test("push keeps delivering past 20 events until explicitly stopped", async t => {
+  const { manager, events, start, push, warnings } = fixture();
+  t.after(() => manager.clear());
+  const { id } = await start("a");
+  for (let i = 0; i < 100; i++) push(1, "event", { eventId: String(i), name: "a" });
+  push(1, "event", { eventId: "0", name: "a" });
+  assert.equal(events.length, 100);
+  assert.equal(manager.list()[0].count, 100);
+  assert.deepEqual(warnings, []);
+  assert.equal(manager.stop(id), true);
+  push(1, "event", { eventId: "100", name: "a" });
+  assert.equal(events.length, 100);
 });
 
-test("polling carries the cursor and delivers one copy", async () => {
+test("more than eight subscriptions can coexist and stop independently", async t => {
+  const { manager, start, push, events, bus } = fixture();
+  t.after(() => manager.clear());
+  for (let i = 1; i <= 9; i++) await start("a", { roomName: "room-" + i });
+  assert.equal(manager.list().length, 9);
+  await assert.rejects(start("a", { roomName: "room-9" }), /Already subscribed/);
+  manager.stop("1");
+  push(9, "event", { eventId: "message", name: "a" });
+  assert.equal(events[0].subscription, "9");
+  assert.equal(manager.list().length, 8);
+  manager.clear();
+  await setImmediate();
+  assert.deepEqual(bus.eventNames(), []);
+});
+
+test("polling continues across pages past 20 events and deduplicates retries", { timeout: 5000 }, async t => {
   const { client, manager, events } = fixture();
-  const cursors = [];
+  t.after(() => manager.clear());
+  const requests = [];
   const list = client.request;
-  const item = { name: "a", eventId: "x" };
+  const items = Array.from({ length: 20 }, (_, i) => ({ name: "a", eventId: String(i) }));
+  const secondPage = Promise.withResolvers();
   client.request = async (method, params) => {
     if (method === "events/list") return list();
-    cursors.push(params.cursor);
-    return params.cursor === null ? { events: [], cursor: "first", hasMore: true } :
-      { events: [item, item], cursor: "second" };
+    requests.push(params);
+    if (params.cursor === null) return { events: items, cursor: "first", hasMore: true };
+    secondPage.resolve();
+    return { events: [items[19], { name: "a", eventId: "20" }], cursor: "second" };
   };
   await manager.start(client, { server: "chat", name: "a", mode: "poll" });
-  try {
-    await new Promise(resolve => setTimeout(resolve, 400));
-    assert.deepEqual(cursors, [null, "first"]);
-    assert.equal(events.length, 1);
-  } finally { manager.clear(); }
+  await secondPage.promise;
+  await setImmediate();
+  assert.deepEqual(requests.map(p => p.cursor), [null, "first"]);
+  assert.ok(requests.every(p => !("maxEvents" in p)));
+  assert.equal(events.length, 21);
+  assert.equal(manager.list()[0].count, 21);
 });
